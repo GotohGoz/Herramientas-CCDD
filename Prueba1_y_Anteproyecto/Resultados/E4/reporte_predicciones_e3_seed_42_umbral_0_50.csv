@@ -1,0 +1,2 @@
+run_id,generated_at,source_file,model_name,database,persisted_prediction_rows,threshold,n,positive_label,accuracy,precision_class_1,recall_class_1,f1_class_1,predicted_class_counts
+a6afb7b3-5cd2-4418-8b12-aef64b8dd891,2026-11-28T18:52:32-03:00,C:\Users\Gotoh\Documents\GitHub\Herramientas-CCDD\Prueba1_y_Anteproyecto\Resultados\predicciones_e3_seed_42.csv,E3 MLPClassifier (semilla 42),C:\Users\Gotoh\Documents\GitHub\Herramientas-CCDD\Prueba1_y_Anteproyecto\Resultados\E4\analitica.sqlite,274,0.5,274,1,1.0,1.0,1.0,1.0,"{'0': 152, '1': 122}"

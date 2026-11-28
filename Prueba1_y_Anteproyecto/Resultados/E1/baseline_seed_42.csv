@@ -1,0 +1,2 @@
+accuracy,precision_class_1,recall_class_1,f1_class_1,confusion_matrix,tn,fp,fn,tp,n_test,positive_label,threshold,model,majority_label_from_train
+0.5547445255474452,0.0,0.0,0.0,"[[152, 0], [122, 0]]",152,0,122,0,274,1,0.5,Baseline: clase mayoritaria de train,0

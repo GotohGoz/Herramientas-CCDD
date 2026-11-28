@@ -1,0 +1,2 @@
+model,accuracy_mean,accuracy_std,precision_mean,precision_std,recall_mean,recall_std,f1_mean,f1_std,training_seconds_mean,training_seconds_std,inference_seconds_mean
+E3 scikit-learn MLPClassifier,1.0,0.0,1.0,0.0,1.0,0.0,1.0,0.0,0.49667384000495074,0.04126145587884756,0.00026004002429544924

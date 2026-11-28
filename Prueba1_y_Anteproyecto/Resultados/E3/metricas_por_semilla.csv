@@ -1,0 +1,6 @@
+accuracy,precision_class_1,recall_class_1,f1_class_1,confusion_matrix,tn,fp,fn,tp,n_test,positive_label,threshold,model,seed,hidden_size,optimizer,activation,iterations_run,training_seconds,inference_seconds,validation_accuracy
+1.0,1.0,1.0,1.0,"[[152, 0], [0, 122]]",152,0,0,122,274,1,0.5,E3 scikit-learn MLPClassifier,11,8,Adam,tanh hidden; sigmoid probability output,417,0.4351672000484541,0.00029640004504472017,0.9963636363636363
+1.0,1.0,1.0,1.0,"[[152, 0], [0, 122]]",152,0,0,122,274,1,0.5,E3 scikit-learn MLPClassifier,23,8,Adam,tanh hidden; sigmoid probability output,456,0.48423950001597404,0.00025320006534457207,0.9890909090909091
+1.0,1.0,1.0,1.0,"[[152, 0], [0, 122]]",152,0,0,122,274,1,0.5,E3 scikit-learn MLPClassifier,42,8,Adam,tanh hidden; sigmoid probability output,468,0.5081688000354916,0.00022559997159987688,0.9963636363636363
+1.0,1.0,1.0,1.0,"[[152, 0], [0, 122]]",152,0,0,122,274,1,0.5,E3 scikit-learn MLPClassifier,57,8,Adam,tanh hidden; sigmoid probability output,421,0.5477773000020534,0.00031050003599375486,0.9927272727272727
+1.0,1.0,1.0,1.0,"[[152, 0], [0, 122]]",152,0,0,122,274,1,0.5,E3 scikit-learn MLPClassifier,89,8,Adam,tanh hidden; sigmoid probability output,483,0.5080163999227807,0.0002145000034943223,0.9927272727272727
