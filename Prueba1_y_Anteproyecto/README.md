@@ -56,3 +56,44 @@ Documentación oficial consultada:
 - [Azure Machine Learning pipelines](https://learn.microsoft.com/en-us/azure/machine-learning/concept-ml-pipelines?view=azureml-api-2)
 - [Azure SQL Database](https://learn.microsoft.com/en-us/azure/azure-sql/database/sql-database-paas-overview?view=azuresql)
 - [Power BI](https://learn.microsoft.com/en-us/power-bi/fundamentals/power-bi-overview)
+
+# Índice de entrega (Primera Prueba)
+
+| Qué | Archivo |
+|---|---|
+| Informe de ejercicios E1–E4 (PDF) | [`Informes/Ejercicios/informe_ejercicios.pdf`](./Informes/Ejercicios/informe_ejercicios.pdf) |
+| Informe de ejercicios (fuente LaTeX) | [`Informes/Ejercicios/informe_ejercicios.tex`](./Informes/Ejercicios/informe_ejercicios.tex) |
+| Anteproyecto (PDF) | [`Informes/Anteproyecto/anteproyecto.pdf`](./Informes/Anteproyecto/anteproyecto.pdf) |
+| Anteproyecto (fuente LaTeX) | [`Informes/Anteproyecto/anteproyecto.tex`](./Informes/Anteproyecto/anteproyecto.tex) |
+| Presentación Parte II (PDF / editable) | [`Presentaciones/Primera_Prueba_Parte_II.pdf`](./Presentaciones/Primera_Prueba_Parte_II.pdf) · [`.pptx`](./Presentaciones/Primera_Prueba_Parte_II.pptx) |
+| Presentación anteproyecto (PDF / editable) | [`Presentaciones/Anteproyecto.pdf`](./Presentaciones/Anteproyecto.pdf) · [`.pptx`](./Presentaciones/Anteproyecto.pptx) |
+| Generador de las presentaciones | [`Presentaciones/construir_presentaciones.py`](./Presentaciones/construir_presentaciones.py) |
+| E1 red propia | [`Scripts/modelo_mlp.py`](./Scripts/modelo_mlp.py) · [`Notebooks/Ejercicio1.ipynb`](./Notebooks/Ejercicio1.ipynb) |
+| E1 análisis de sensibilidad (solo validación) | [`Scripts/sensibilidad_e1.py`](./Scripts/sensibilidad_e1.py) |
+| E2 ETL | [`Scripts/workflow.py`](./Scripts/workflow.py) (`run_e2`) · [`Notebooks/Ejercicio2.ipynb`](./Notebooks/Ejercicio2.ipynb) |
+| E3 comparación | [`Scripts/workflow.py`](./Scripts/workflow.py) (`run_e3`) · [`Notebooks/Ejercicio3.ipynb`](./Notebooks/Ejercicio3.ipynb) |
+| E4 prototipo | [`Scripts/prototipo_analitico.py`](./Scripts/prototipo_analitico.py) · [`Notebooks/Ejercicio4.ipynb`](./Notebooks/Ejercicio4.ipynb) |
+| Pruebas automáticas (7) | [`Tests/test_ejercicios.py`](./Tests/test_ejercicios.py) |
+| Datos brutos y procesados | [`Datos/Raw/`](./Datos/Raw/) · [`Datos/Processed/manifest.json`](./Datos/Processed/manifest.json) |
+| Resultados y figuras | [`Resultados/`](./Resultados/) |
+| Licencia de datos | [`LICENSE-DATOS.md`](./LICENSE-DATOS.md) |
+| Fuentes de datos y herramientas | [`referencias.md`](./referencias.md) |
+| Evidencia del entorno (Guía 1) | [`../Guia1/Evidencia/`](../Guia1/Evidencia/) |
+
+## Cómo reproducir
+
+```bash
+python -m venv .venv
+# Windows: .venv\Scripts\Activate.ps1   ·   macOS/Linux: source .venv/bin/activate
+python -m pip install -r requirements.txt
+python Prueba1_y_Anteproyecto/Scripts/workflow.py              # E2 -> E1 -> E3
+python Prueba1_y_Anteproyecto/Scripts/sensibilidad_e1.py       # diagnóstico E1 (validación)
+python -m unittest discover -s Prueba1_y_Anteproyecto/Tests -v
+python Prueba1_y_Anteproyecto/Scripts/prototipo_analitico.py --predictions Prueba1_y_Anteproyecto/Resultados/predicciones_e3_seed_42.csv --output-dir Prueba1_y_Anteproyecto/Resultados/E4 --threshold 0.5
+```
+
+Semillas: partición 42; inicialización 11, 23, 42, 57 y 89. Verificado en Windows 11 (Python 3.14) y macOS (Python 3.12) con métricas idénticas.
+
+## Autoría
+
+Implementación de E1–E4, pruebas y notebooks: Gianfranco Giannoni. Verificación de reproducibilidad, análisis de sensibilidad, informes, anteproyecto y presentaciones: Claudia Cancino. El uso de herramientas de IA se declara en cada informe.

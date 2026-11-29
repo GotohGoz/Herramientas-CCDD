@@ -13,3 +13,12 @@ Guia1/Exploracion_Datos/Datos/Imagen_2D/PV_Termografia/original_v3/
 Prueba1_y_Anteproyecto/Resultados/E4/analitica.sqlite*
 Prueba1_y_Anteproyecto/Resultados/E4/prototipo.log
 Prueba1_y_Anteproyecto/Resultados/E4/predicciones_demo_modificada.csv
+# LaTeX auxiliares
+*.aux
+*.fdb_latexmk
+*.fls
+*.out
+*.toc
+*.nav
+*.snm
+*.synctex.gz

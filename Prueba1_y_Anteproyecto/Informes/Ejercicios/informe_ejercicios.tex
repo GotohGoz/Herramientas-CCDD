@@ -1,0 +1,681 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[spanish,es-nodecimaldot]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{amsmath,amssymb}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{positioning}
+\usepackage{fancyhdr}
+\usepackage{ragged2e}
+\usepackage{listings}
+
+\geometry{margin=2.5cm}
+\hypersetup{colorlinks=true, linkcolor=blue, urlcolor=blue, citecolor=blue}
+\graphicspath{{../../Resultados/Figuras/}{../../Resultados/E4/}}
+\pagestyle{fancy}
+\fancyhf{}
+\setlength{\headheight}{24pt}
+\fancyhead[L]{\raisebox{-0.3\height}{\includegraphics[height=0.75cm]{logo_utem.png}}}
+\fancyhead[R]{\small\color{gray}Universidad Tecnológica Metropolitana · INFB6052}
+\fancyfoot[R]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+\setlist{itemsep=2pt,topsep=4pt}
+\newcolumntype{Y}{>{\RaggedRight\arraybackslash}X}
+\lstset{basicstyle=\ttfamily\small, breaklines=true, frame=single,
+        backgroundcolor=\color{gray!6}, columns=fullflexible}
+
+\newcommand{\gh}[2]{\href{https://github.com/GotohGoz/Herramientas-CCDD/blob/main/Prueba1_y_Anteproyecto/#1}{\texttt{#2}}}
+\newcommand{\sub}[1]{\paragraph{#1.}}
+
+\begin{document}
+
+% ---------------- Portada ----------------
+\begin{tikzpicture}[remember picture,overlay]
+\node[anchor=north west,xshift=1.5cm,yshift=-1.2cm] at (current page.north west)
+  {\includegraphics[width=2.4cm]{logo_utem.png}};
+\end{tikzpicture}\par
+\begingroup
+\centering
+\vspace*{3.2cm}
+\parbox{0.85\textwidth}{\centering\LARGE\bfseries Red neuronal desde cero, ingeniería de datos e integración analítica}\par
+\vspace{0.35cm}
+{\large Informe de ejercicios -- Primera Prueba (Parte II)\par}
+\vspace{0.8cm}
+{\large Gianfranco Giannoni Ureta \quad·\quad Claudia Cancino Quiroz\par}
+\vspace{0.15cm}
+{\normalsize Herramientas para Ciencia de Datos (INFB6052)\par}
+{\normalsize Docente: Dr. Ing. Michael Miranda Sandoval\par}
+{\normalsize Universidad Tecnológica Metropolitana\par}
+\vspace{0.35cm}
+{\normalsize 1 de diciembre de 2026\par}
+\vspace{0.35cm}
+{\small Repositorio: \url{https://github.com/GotohGoz/Herramientas-CCDD}\par}
+\endgroup
+\thispagestyle{empty}
+\clearpage
+\tableofcontents
+\thispagestyle{empty}
+\clearpage
+\setcounter{page}{1}
+\justifying
+\sloppy
+
+% ================================================================
+\section{Resumen}
+
+Se resolvieron los cuatro ejercicios de la Parte II sobre el conjunto
+\emph{Banknote Authentication} (UCI 267) \cite{banknote}: 1.372 registros,
+cuatro características numéricas y una clase binaria. E1 implementa un MLP
+4--8--1 propio solo con la biblioteca estándar de Python; E2 construye un ETL
+trazable con IDs, partición estratificada 60/20/20 y escalado ajustado solo en
+entrenamiento; E3 entrena \texttt{MLPClassifier} con las mismas particiones y
+lo compara con E1 en cinco semillas; E4 integra las predicciones en un
+prototipo libre con SQLite, reporte, gráfico y log.
+
+\begin{table}[H]
+\centering\small
+\caption{Resultados en el conjunto de prueba (274 observaciones, clase positiva = 1, umbral 0,5).}
+\label{tab:resumen}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Modelo} & \textbf{Exactitud} & \textbf{Precisión} & \textbf{Recall} & \textbf{F1} & \textbf{Entren. [s]} \\
+\midrule
+Línea base (mayoritaria) & 0,555 & 0,000 & 0,000 & 0,000 & -- \\
+E1 MLP propio (5 semillas) & 0,955 & 0,964 & 0,934 & 0,949 $\pm$ 0,050 & 1,95 \\
+E3 \texttt{MLPClassifier} (5 semillas) & 1,000 & 1,000 & 1,000 & 1,000 $\pm$ 0,000 & 0,50 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Ambos modelos superan ampliamente la línea base. El MLP propio es
+matemáticamente correcto (la verificación por diferencias finitas da un error
+máximo de $8{,}3\times10^{-11}$), pero con la configuración fijada
+(descenso de gradiente simple, 180 épocas) queda \textbf{subajustado}: su pérdida
+sigue bajando al terminar. Esa es la principal explicación de la diferencia con
+E3, que usa Adam y más de 400 iteraciones.
+
+% ================================================================
+\section{Entorno y reproducción}
+
+\sub{Stack} Entorno de la Guía~1: Python, VS Code, Git/GitHub, \texttt{.venv},
+NumPy, Pandas, Matplotlib, Jupyter y, para E3, scikit-learn. No se usó Google
+Colab ni servicios pagados. La evidencia del \emph{setup} de la Guía~1 está
+en \texttt{Guia1/Evidencia/} del mismo repositorio. Las ejecuciones originales se hicieron en Windows~11
+(Python 3.14.6, NumPy 2.5.4, Pandas 3.1.0, scikit-learn 1.9.1, 12 CPU lógicas;
+archivo \gh{Resultados/E1/entorno.csv}{entorno.csv}).
+
+\sub{Versión} Los resultados de E1--E4 corresponden al commit \texttt{3065738}
+(28-11-2026, ``Prueba N°1 (Parte II)'') del repositorio; el análisis de
+sensibilidad y las correcciones de reproducibilidad se agregaron en commits
+posteriores de la rama \texttt{anteproyecto-claudia}, sin modificar esos
+resultados.
+
+\sub{Verificación cruzada} El 29-11-2026 se clonó el repositorio en un segundo
+equipo (macOS, Python 3.12.10) y se repitió todo desde cero: las 7 pruebas
+automáticas pasaron y \texttt{workflow.py} regeneró \textbf{exactamente las
+mismas métricas}; las probabilidades solo difieren en el decimal 16, por
+redondeo de punto flotante. Esta verificación detectó dos problemas de
+reproducibilidad, ya corregidos: \texttt{pywinpty} (solo existe para Windows)
+impedía instalar \texttt{requirements.txt} en macOS/Linux, y el
+\texttt{sha256} del archivo bruto cambiaba según el sistema operativo por la
+conversión de saltos de línea de Git (se resolvió con \texttt{.gitattributes}).
+
+\sub{Comandos} Desde la raíz del repositorio:
+\begin{lstlisting}
+python -m venv .venv
+.venv\Scripts\Activate.ps1            # macOS/Linux: source .venv/bin/activate
+python -m pip install -r requirements.txt
+python Prueba1_y_Anteproyecto/Scripts/workflow.py          # E2 -> E1 -> E3
+python -m unittest discover -s Prueba1_y_Anteproyecto/Tests -v
+python Prueba1_y_Anteproyecto/Scripts/prototipo_analitico.py \
+    --predictions Prueba1_y_Anteproyecto/Resultados/predicciones_e3_seed_42.csv \
+    --output-dir Prueba1_y_Anteproyecto/Resultados/E4 \
+    --threshold 0.5                                          # E4
+\end{lstlisting}
+Los notebooks \gh{Notebooks/Ejercicio1.ipynb}{Ejercicio1} a
+\gh{Notebooks/Ejercicio4.ipynb}{Ejercicio4} ejecutan lo mismo paso a paso
+(\emph{Restart \& Run All}, en orden E1, E2, E3, E4).
+
+\sub{Pruebas automáticas} \gh{Tests/test_ejercicios.py}{test\_ejercicios.py}
+contiene 7 pruebas: gradientes contra diferencias finitas; que el
+entrenamiento baje la pérdida en un caso sintético; rechazo de dimensiones y
+etiquetas inválidas; partición completa, reproducible y balanceada; escalado
+ajustado solo con filas de train; que registros idénticos no crucen
+particiones; y que cambiar el umbral en E4 se persista como una ejecución
+distinta.
+
+% ================================================================
+\section{Ejercicio 1: red clasificadora desde cero}
+
+\subsection{Desarrollo}
+Código: \gh{Scripts/modelo_mlp.py}{modelo\_mlp.py} (red) y
+\gh{Scripts/workflow.py}{workflow.py} (\texttt{run\_e1}). La clase \texttt{MLP}
+solo importa \texttt{math} y \texttt{random}; ninguna operación de la red usa
+NumPy, Pandas ni scikit-learn.
+
+\begin{itemize}
+  \item \textbf{Arquitectura 4--8--1.} Para una observación $x \in \mathbb{R}^4$:
+  \[
+  h = \tanh\!\big(W^{(1)\top} x + b^{(1)}\big) \in \mathbb{R}^8,\quad
+  z = w^{(2)\top} h + b^{(2)},\quad p = \sigma(z).
+  \]
+  \item \textbf{Inicialización} uniforme tipo Glorot \cite{glorot2010} con generador
+        \texttt{random.Random(seed)}: $W^{(1)} \sim U(\pm\sqrt{6/(4+8)})$,
+        $w^{(2)} \sim U(\pm\sqrt{6/(8+1)})$, sesgos en cero. Evita pesos
+        idénticos y es reproducible.
+  \item \textbf{Pérdida BCE estable desde el logit:}
+        $L(y,z) = \max(z,0) - yz + \ln(1+e^{-|z|})$, promediada en el lote.
+  \item \textbf{Retropropagación} \cite{rumelhart1986}: $\delta^{(2)} = p - y$;
+        $\delta^{(1)}_j = \delta^{(2)}\, w^{(2)}_j\,(1-h_j^2)$;
+        $\partial L/\partial w^{(2)}_j = \delta^{(2)} h_j$,
+        $\partial L/\partial W^{(1)}_{ij} = \delta^{(1)}_j x_i$.
+        Todos los gradientes se acumulan y promedian antes de actualizar.
+  \item \textbf{Actualización simultánea} por descenso de gradiente
+        \emph{full-batch}: $\theta \leftarrow \theta - \eta\,\nabla_\theta L$,
+        con $\eta = 0{,}03$, 180 épocas.
+  \item \textbf{Validaciones:} dimensiones, valores finitos, etiquetas en
+        $\{0,1\}$, tasa positiva y épocas enteras; si algo falla se lanza
+        \texttt{ValueError}.
+  \item \texttt{predict\_proba} devuelve $p$ y \texttt{predict} aplica el umbral
+        $\tau = 0{,}5$ por separado.
+\end{itemize}
+
+\subsection{Experimentación}
+\noindent\textbf{Comando:} \texttt{python Prueba1\_y\_Anteproyecto/Scripts/workflow.py}
+(ejecuta E2 y luego E1) y, para el diagnóstico,
+\texttt{python Prueba1\_y\_Anteproyecto/Scripts/sensibilidad\_e1.py}.
+Registros: \texttt{Resultados/E1/historial\_entrenamiento\_seed\_42.csv},
+\texttt{metricas\_por\_semilla.csv} y \texttt{entorno.csv}.
+\begin{itemize}
+  \item \textbf{Verificación de gradientes} en una red 2--2--1 con dos patrones,
+        diferencia central con $\varepsilon = 10^{-6}$ y tolerancia absoluta
+        $10^{-5}$: error máximo $8{,}3\times10^{-11}$ (aprobado). La elección
+        se justifica así: el error de truncamiento de la diferencia central es
+        del orden de $\varepsilon^2 \approx 10^{-12}$ y el de redondeo del
+        orden de $u/\varepsilon \approx 10^{-16}/10^{-6} = 10^{-10}$ (con $u$
+        el épsilon de máquina en doble precisión). La tolerancia $10^{-5}$
+        queda varios órdenes por encima de ambos, pero muy por debajo de la
+        magnitud típica de un gradiente mal derivado.
+  \item \textbf{Prueba sintética de sanidad:} la red produce dos probabilidades
+        finitas en $[0,1]$ para dos entradas. \emph{Comprueba} forma y
+        dominio de la salida; \emph{no comprueba} aprendizaje ni
+        generalización. La prueba automática adicional verifica que la
+        pérdida baja al entrenar un caso XOR pequeño.
+  \item \textbf{Datos reales:} 823 de entrenamiento, 275 de validación y 274
+        de prueba (partición de E2). Se registró la pérdida por época en train
+        y validación. El test se evaluó una vez por semilla, con la
+        configuración ya fijada.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.49\textwidth]{e1_perdida_seed_42.png}\hfill
+\includegraphics[width=0.40\textwidth]{e1_matriz_confusion_seed_42.png}
+\caption{E1, semilla 42. Izquierda: pérdida BCE por época (train y validación).
+Derecha: matriz de confusión en prueba (TN = 150, FP = 2, FN = 7, TP = 115).}
+\label{fig:e1}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\caption{E1 por semilla de inicialización (misma partición; prueba = 274).}
+\label{tab:e1}
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+\textbf{Semilla} & \textbf{Exactitud valid.} & \textbf{Exactitud test} & \textbf{Precisión} & \textbf{Recall} & \textbf{F1} \\
+\midrule
+11 & 0,975 & 1,000 & 1,000 & 1,000 & 1,000 \\
+23 & 0,949 & 0,964 & 0,991 & 0,926 & 0,958 \\
+42 & 0,953 & 0,967 & 0,983 & 0,943 & 0,962 \\
+57 & 0,898 & 0,880 & 0,862 & 0,869 & 0,865 \\
+89 & 0,949 & 0,964 & 0,983 & 0,934 & 0,958 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Tiempo de entrenamiento: entre 1,85 y 2,18~s por semilla; inferencia de las
+274 observaciones: alrededor de 1~ms. Ejecución local, sin costo de nube.
+
+\subsection{Análisis}
+\begin{itemize}
+  \item \textbf{La pérdida baja de forma monótona} desde 0,66 hasta 0,26 en
+        train y 0,25 en validación, sin separarse. No hay sobreajuste, pero
+        la curva \textbf{sigue bajando en la época 180}: el entrenamiento se
+        detuvo antes de converger (subajuste).
+  \item \textbf{Sensibilidad a la inicialización:} el F1 va de 0,865 (semilla
+        57) a 1,000 (semilla 11). La semilla 57 ya mostraba la menor exactitud
+        en validación (0,898), así que la validación anticipaba el problema
+        sin mirar el test.
+  \item \textbf{Diagnóstico con validación (sin tocar el test).} Para
+        comprobar el subajuste se ejecutó
+        \gh{Scripts/sensibilidad_e1.py}{sensibilidad\_e1.py}, que entrena el
+        mismo MLP con otras tasas y presupuestos de épocas en las cinco
+        semillas y mide \emph{solo} validación
+        (\gh{Resultados/E1/sensibilidad_validacion.csv}{sensibilidad\_validacion.csv}).
+        Siguiendo la indicación de la rúbrica de diagnosticar sin alterar
+        resultados, los resultados oficiales de E1 no se cambiaron.
+
+\begin{center}\small
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+\textbf{Tasa} $\eta$ & \textbf{Épocas} & \textbf{Pérdida valid.} & \textbf{Exactitud valid. (media)} & \textbf{Peor semilla}\\
+\midrule
+\textbf{0,03} & \textbf{180} & \textbf{0,268} & \textbf{0,945} & \textbf{0,898}\\
+0,03 & 600 & 0,090 & 0,979 & 0,978\\
+0,10 & 180 & 0,090 & 0,979 & 0,978\\
+0,10 & 600 & 0,039 & 0,988 & 0,985\\
+0,30 & 180 & 0,041 & 0,988 & 0,985\\
+0,30 & 600 & 0,023 & 0,989 & 0,985\\
+\bottomrule
+\end{tabular}
+\end{center}
+        La configuración reportada (en negrita) es la de mayor pérdida: con
+        más pasos efectivos ($\eta \times$ épocas) la exactitud en validación
+        sube a 0,99 y la dispersión entre semillas casi desaparece. Esto
+        confirma que la diferencia con E3 se debe a la optimización y no a
+        la implementación.
+  \item \textbf{Errores:} en la semilla 42 predominan los falsos negativos
+        (7 FN contra 2 FP), así que el modelo es algo más conservador al
+        predecir la clase 1. Con $\tau = 0{,}5$ fijo, no se ajustó el
+        umbral para compensarlo.
+  \item \textbf{Línea base:} predecir siempre la clase mayoritaria de train
+        (0) da exactitud 0,555 y recall 0. Todo el aprendizaje de E1 está
+        por sobre ese piso.
+\end{itemize}
+
+\subsection{Justificación}
+\begin{itemize}
+  \item \textbf{tanh en la capa oculta} está centrada en cero, lo que ayuda
+        al descenso de gradiente con entradas estandarizadas. Su derivada
+        $1-\tanh^2$ se reutiliza con la activación ya calculada.
+  \item \textbf{Sigmoide + BCE en la salida} entregan una probabilidad y un
+        gradiente simple ($p-y$). Calcular la pérdida desde el logit evita
+        $\log(0)$ y desbordes.
+  \item \textbf{Hiperparámetros:} $h = 8$ duplica la dimensión de entrada y
+        da capacidad no lineal suficiente para cuatro variables; $\eta=0{,}03$
+        y 180 épocas se fijaron antes de evaluar el test. La configuración
+        \emph{no} se eligió con una búsqueda sistemática en validación: es una
+        limitación declarada. El análisis de sensibilidad en validación
+        muestra que $\eta = 0{,}3$ con 600 épocas sería la elección según el
+        criterio de menor pérdida de validación; quedaría como configuración
+        para una próxima evaluación, con el test consultado una sola vez.
+  \item \textbf{Corrección matemática frente a rendimiento empírico:} la
+        verificación de gradientes demuestra que la implementación es
+        correcta; las métricas muestran cuánto aprendió con esa
+        configuración. Son cosas distintas: un F1 menor que E3 no indica un
+        error en el código.
+\end{itemize}
+
+% ================================================================
+\section{Ejercicio 2: ETL, exploración y visualización}
+
+\subsection{Desarrollo}
+Código: \texttt{run\_e2} en \gh{Scripts/workflow.py}{workflow.py}.
+\begin{itemize}
+  \item \textbf{Extracción:} lectura de
+        \gh{Datos/Raw/data_banknote_authentication.txt}{data\_banknote\_authentication.txt}
+        (sin encabezado; se asignan los nombres Varianza, Asimetría, Curtosis,
+        Entropía y Clase). El original no se modifica. Se registran origen,
+        licencia CC BY 4.0, fecha de obtención (25-11-2026 15:17), tamaño y
+        \texttt{sha256}.
+  \item \textbf{Validación:} esquema, tipos, ausentes, no finitos,
+        duplicados y conteo por clase; todas las incidencias se cuantifican,
+        incluso si son cero.
+  \item \textbf{Transformación:} ID estable por fila; partición estratificada
+        determinista ($\approx$60/20/20, semilla 42); escalado
+        $z_{ij}=(x_{ij}-\mu_j)/\sigma_j$ con $\mu_j,\sigma_j$ calculados
+        \textbf{solo con train} ($\sigma$ poblacional, regla explícita si
+        $\sigma_j=0$).
+  \item \textbf{Carga:} \gh{Datos/Processed/}{Datos/Processed/} con
+        \texttt{train.csv}, \texttt{validation.csv}, \texttt{test.csv},
+        \texttt{particiones.csv}, \texttt{dataset\_escalado.csv} y el
+        manifiesto \gh{Datos/Processed/manifest.json}{manifest.json}, que
+        contiene la calidad, la partición, los parámetros del escalador y los
+        IDs usados para ajustarlo.
+\end{itemize}
+
+\subsection{Experimentación}
+\noindent\textbf{Comando:} \texttt{python Prueba1\_y\_Anteproyecto/Scripts/workflow.py}
+(función \texttt{run\_e2}). Registro: \texttt{Datos/Processed/manifest.json}.
+
+\begin{table}[H]
+\centering\small
+\caption{Calidad y partición registradas en el manifiesto.}
+\begin{tabular}{@{}lr|lrrr@{}}
+\toprule
+\multicolumn{2}{c|}{\textbf{Calidad}} & \textbf{Partición} & \textbf{Filas} & \textbf{Clase 0} & \textbf{Clase 1}\\
+\midrule
+Registros       & 1.372 & Entrenamiento & 823 & 457 & 366\\
+Ausentes        & 0     & Validación    & 275 & 153 & 122\\
+No finitos      & 0     & Prueba        & 274 & 152 & 122\\
+Filas duplicadas & 24   & \textbf{Total} & \textbf{1.372} & \textbf{762} & \textbf{610}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.32\textwidth]{e2_distribucion_clases.png}\hfill
+\includegraphics[width=0.32\textwidth]{e2_distribuciones_caracteristicas.png}\hfill
+\includegraphics[width=0.32\textwidth]{e2_correlaciones.png}
+\caption{E2: distribución de clases, distribución de las características por
+clase y matriz de correlación lineal.}
+\end{figure}
+
+La interoperabilidad con E1 y E3 se demuestra porque ambos leen las mismas
+tablas procesadas y la columna \texttt{Particion}. Las pruebas automáticas
+verifican que la partición es completa y reproducible y que el escalador usa
+solo filas de train.
+
+\subsection{Análisis}
+\begin{itemize}
+  \item Las clases están moderadamente balanceadas (55,5~\% / 44,5~\%) y la
+        partición conserva esa proporción en los tres conjuntos.
+  \item Hay \textbf{24 filas duplicadas}. No se borraron, porque podrían ser
+        mediciones legítimas; para evitar fuga, los registros idénticos con
+        la misma etiqueta quedan siempre en la \textbf{misma} partición.
+  \item Las distribuciones muestran que Varianza separa bien las clases por
+        sí sola, lo que anticipa que un modelo no lineal pequeño alcance un
+        desempeño alto.
+  \item El escalado conserva el orden y la forma de cada variable; cambia su
+        unidad, que pasa a ser adimensional. El archivo bruto queda intacto.
+\end{itemize}
+
+\subsection{Justificación}
+\begin{itemize}
+  \item \textbf{Partir antes de ajustar:} si $\mu$ y $\sigma$ se calcularan con
+        todos los datos, información del test entraría al entrenamiento
+        (fuga de información \cite{kaufman2012}). Por eso el escalador se
+        ajusta después de partir y solo con train.
+  \item \textbf{ETL y no ELT:} el volumen es pequeño, el destino es un archivo
+        local y conviene validar antes de cargar. En un esquema ELT se
+        cargaría primero el bruto en el destino (por ejemplo, una base o un
+        \emph{data lake}) y las transformaciones se harían allí; el orden y el
+        lugar cambian, no el formato.
+  \item \textbf{Metadatos ausentes:} la ficha no dice qué etiqueta (0 o 1)
+        corresponde a billete genuino o falsificado, así que no se interpreta
+        su significado. Tampoco se dispone de las imágenes originales.
+\end{itemize}
+
+% ================================================================
+\section{Ejercicio 3: modelo especializado y comparación}
+
+\subsection{Desarrollo}
+Código: \texttt{run\_e3} en \gh{Scripts/workflow.py}{workflow.py};
+configuración en \gh{Resultados/E3/configuracion.csv}{configuracion.csv}.
+\texttt{MLPClassifier} (scikit-learn 1.9.1) con una capa oculta de 8 neuronas,
+activación tanh, optimizador \texttt{adam}, $\alpha=10^{-4}$, tasa inicial
+$10^{-3}$, \texttt{max\_iter}=600, sin \emph{early stopping}. Usa
+\textbf{exactamente} los mismos IDs, particiones, escalado de E2, clase
+positiva 1, umbral 0,5 y función de métricas que E1. Se repite con las mismas
+cinco semillas (11, 23, 42, 57, 89), en un protocolo pareado: solo cambia la
+inicialización.
+
+\subsection{Experimentación}
+\noindent\textbf{Comando:} \texttt{python Prueba1\_y\_Anteproyecto/Scripts/workflow.py}
+(función \texttt{run\_e3}). Registros: \texttt{Resultados/E3/configuracion.csv},
+\texttt{comparacion\_por\_semilla.csv} y \texttt{advertencias\_convergencia.csv}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.52\textwidth]{e3_comparacion_f1.png}\hfill
+\includegraphics[width=0.40\textwidth]{e3_matriz_confusion_seed_42.png}
+\caption{E3. Izquierda: F1 por semilla para E1 y E3. Derecha: matriz de
+confusión de \texttt{MLPClassifier} en prueba, semilla 42.}
+\end{figure}
+
+\begin{table}[H]
+\centering\small
+\caption{Comparación pareada en prueba (media de 5 semillas).}
+\label{tab:e3}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Modelo} & \textbf{Exactitud} & \textbf{F1} & \textbf{Desv. F1} & \textbf{Iteraciones} & \textbf{Entren. [s]} & \textbf{Inferencia [ms]}\\
+\midrule
+E1 MLP propio & 0,955 & 0,949 & 0,050 & 180 épocas & 1,95 & 1,19\\
+E3 \texttt{MLPClassifier} & 1,000 & 1,000 & 0,000 & 417--483 & 0,50 & 0,26\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+No hubo advertencias de convergencia en ninguna semilla
+(\gh{Resultados/E3/advertencias_convergencia.csv}{advertencias\_convergencia.csv}).
+Los tiempos excluyen la preparación (hecha una sola vez en E2) y separan
+entrenamiento de inferencia.
+
+\subsection{Análisis}
+\begin{itemize}
+  \item \textbf{Calidad:} E3 clasifica correctamente las 274 observaciones de
+        prueba en las cinco semillas. E1 alcanza un F1 medio de 0,949 con una
+        dispersión mayor.
+  \item \textbf{Estabilidad:} E3 es insensible a la semilla en este problema;
+        E1 no lo es (Tabla~\ref{tab:e1}).
+  \item \textbf{Costo:} E3 entrena unas 4 veces más rápido y predice unas 4,6
+        veces más rápido, porque usa operaciones vectorizadas en vez de
+        bucles de Python. Son mediciones locales de una máquina: no demuestran
+        superioridad general.
+  \item \textbf{Validez interna:} como datos, partición, escalado, umbral y
+        arquitectura (4--8--1, tanh) son iguales, la diferencia se atribuye al
+        procedimiento de optimización y al presupuesto de iteraciones, no a los
+        datos.
+  \item \textbf{Generalización:} un F1 de 1,0 en 274 casos de un conjunto
+        fácil y limpio no garantiza el mismo desempeño con otros billetes,
+        otros escáneres u otras condiciones de captura.
+\end{itemize}
+
+\subsection{Justificación}
+\begin{itemize}
+  \item \textbf{No son el mismo algoritmo:} E1 usa descenso de gradiente
+        \emph{full-batch} con tasa fija; E3 usa Adam \cite{kingma2015} con mini-lotes, tasas
+        adaptativas por parámetro, regularización L2 ($\alpha$) y criterio de
+        parada por tolerancia. Comparten arquitectura, pero el optimizador es
+        distinto.
+  \item \textbf{Cuándo conviene cada uno:} una implementación propia sirve
+        para entender y verificar cada paso (útil en docencia o cuando hay que
+        auditar el cálculo); una biblioteca conviene en producción por
+        rapidez, estabilidad y mantenimiento.
+  \item \textbf{Un solo factor a la vez:} se mantuvieron fijos dataset,
+        partición y arquitectura para que la diferencia sea atribuible.
+\end{itemize}
+
+% ================================================================
+\section{Ejercicio 4: integración analítica y decisión tecnológica}
+
+\subsection{Desarrollo}
+Código: \gh{Scripts/prototipo_analitico.py}{prototipo\_analitico.py},
+invocable por línea de comandos (\texttt{--predictions}, \texttt{--output-dir},
+\texttt{--threshold}, \texttt{--model-name}) o desde el notebook de E4.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=0.4cm,
+  box/.style={draw, rounded corners=3pt, fill=blue!6, minimum height=0.9cm, text width=2.1cm, align=center, font=\small},
+  arr/.style={-latex, thick}]
+\node[box](a){CSV de predicciones\\(ID, y, $p$)};
+\node[box,right=of a](b){Validación de esquema y rangos};
+\node[box,right=of b](c){Umbral $\tau$ y métricas};
+\node[box,right=of c](d){SQLite\\{\footnotesize\texttt{e4\_runs}}\\{\footnotesize\texttt{e4\_predictions}}};
+\node[box,below=0.6cm of c](e){Reporte CSV,\\matriz PNG, log};
+\draw[arr](a)--(b);\draw[arr](b)--(c);\draw[arr](c)--(d);\draw[arr](c)--(e);
+\end{tikzpicture}
+\caption{Flujo del prototipo libre (diagrama propio, coherente con el código).}
+\end{figure}
+
+\begin{itemize}
+  \item \textbf{Validación:} columnas requeridas, IDs presentes y únicos,
+        valores finitos, $y \in\{0,1\}$, $p\in[0,1]$ y umbral en $[0,1]$.
+  \item \textbf{Persistencia:} cada ejecución recibe un \texttt{run\_id}
+        (UUID) y se guarda en dos tablas relacionadas por clave foránea. Las
+        ejecuciones anteriores no se sobrescriben, así que la recarga no
+        duplica datos.
+  \item \textbf{Salidas:} reporte CSV, matriz de confusión PNG y
+        \texttt{prototipo.log}. El reporte guarda solo nombres de archivo, no
+        rutas absolutas, para no exponer usuarios ni carpetas locales.
+\end{itemize}
+
+\subsection{Experimentación}
+\noindent\textbf{Comando:} \texttt{python Prueba1\_y\_Anteproyecto/Scripts/prototipo\_analitico.py
+--predictions Prueba1\_y\_Anteproyecto/Resultados/predicciones\_e3\_seed\_42.csv
+--output-dir Prueba1\_y\_Anteproyecto/Resultados/E4 --threshold 0.5}.
+Registros: \texttt{Resultados/E4/prototipo.log} y la base \texttt{analitica.sqlite}.
+
+Se ejecutó con las predicciones de E3 (semilla 42) y luego con una
+\textbf{copia} en la que se cambió un solo score, el más cercano a 0,5, para
+cruzar el umbral. El archivo original no se toca.
+
+\begin{table}[H]
+\centering\small
+\caption{Dos ciclos completos del prototipo (umbral 0,5).}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Entrada} & \textbf{Filas persistidas} & \textbf{Exactitud} & \textbf{F1}\\
+\midrule
+Predicciones E3, semilla 42 & 274 & 1,000 & 1,000\\
+Copia con un score modificado & 274 & 0,996 & 0,996\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+La salida cambia al repetir el flujo, y la tabla \texttt{e4\_runs} conserva
+ambas ejecuciones. También se verificó por línea de comandos en el segundo
+equipo (macOS), con el mismo resultado.
+
+\subsection{Análisis y diseño comercial equivalente}
+
+\begin{table}[H]
+\centering\small
+\caption{Asignación por responsabilidades (no es una equivalencia exacta).}
+\begin{tabularx}{\textwidth}{@{}l l Y@{}}
+\toprule
+\textbf{Responsabilidad} & \textbf{Prototipo libre} & \textbf{Componente Azure}\\
+\midrule
+Archivos fuente y salidas & CSV en el repositorio & Blob Storage \cite{azblob}\\
+Orquestar movimiento/transformación & Scripts Python & Data Factory \cite{azadf}\\
+Preparar y entrenar & Python, MLP propio, scikit-learn & Azure Machine Learning (pipelines) \cite{azml}\\
+Persistir resultados consultables & SQLite & Azure SQL Database \cite{azsql}\\
+Consultar y visualizar & Pandas y Matplotlib & Power BI \cite{pbi}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{Integración y permisos:} el prototipo libre corre con los
+        permisos del usuario local; la opción Azure requiere identidades,
+        roles y conexiones entre servicios.
+  \item \textbf{Operación y despliegue:} local = un comando; en la nube hay
+        que aprovisionar recursos, orquestar y monitorear.
+  \item \textbf{Reproducibilidad:} la opción libre se reproduce clonando el
+        repositorio; la gestionada depende de la configuración de cada
+        servicio.
+  \item \textbf{Costo:} el prototipo no tuvo costo monetario; los servicios
+        gestionados se cobran por uso. No se estimaron precios.
+  \item Data Factory (integración) y Power BI (visualización) son categorías
+        distintas; no son reemplazos uno a uno.
+\end{itemize}
+
+\subsection{Justificación}
+Para 1.372 registros, un solo usuario y sin datos sensibles, se recomienda el
+prototipo libre por simplicidad y costo cero. La arquitectura gestionada se
+justificaría si aumentara el volumen, hubiera varios usuarios con permisos
+distintos, cargas programadas o necesidad de monitoreo continuo. Para este caso
+ETL es suficiente; con un \emph{data lake} y transformaciones en el destino,
+ELT pasaría a ser razonable. Las capacidades se tomaron de la documentación
+oficial de Microsoft.
+
+% ================================================================
+\section{Conclusiones}
+
+\begin{itemize}
+  \item El MLP propio es correcto: gradientes verificados, pérdida
+        decreciente y un F1 medio de 0,949, muy por sobre la línea base.
+  \item Su desventaja frente a \texttt{MLPClassifier} viene de la
+        optimización y del presupuesto de iteraciones (subajuste), no de un
+        error de implementación.
+  \item El ETL es trazable y evita fuga: escalado ajustado solo con train y
+        duplicados confinados a una partición.
+  \item El prototipo libre integra validación, persistencia y reporte, y
+        responde a cambios en la entrada.
+  \item \textbf{Mejora identificada con evidencia:} en validación, una tasa
+        de 0,3 lleva al MLP propio a 0,99 de exactitud y elimina la
+        dependencia de la semilla. El paso siguiente es fijarla así y
+        consultar el test una sola vez, y elegir el umbral según el costo de
+        los errores.
+\end{itemize}
+
+% ================================================================
+\section{Transparencia}
+
+\paragraph{Declaración de herramientas asistidas por IA.}
+\begin{itemize}
+  \item \textbf{Herramienta y finalidad:} Claude (Anthropic), como asistente de
+        redacción, búsqueda de referencias, organización de los documentos y
+        armado de las presentaciones; también para revisar el repositorio y
+        verificar la reproducibilidad.
+  \item \textbf{Secciones y código asistidos:} redacción y estructura de este
+        informe a partir de los archivos de resultados; búsqueda de las referencias
+        bibliográficas; las presentaciones; el script
+        \texttt{Scripts/sensibilidad\_e1.py}; los cambios de
+        \texttt{requirements.txt}, \texttt{.gitattributes} y del campo de rutas en
+        \texttt{prototipo\_analitico.py}.
+  \item \textbf{Implementación de E1--E4 (Gianfranco Giannoni):} no se usaron
+        herramientas de IA en el código, las pruebas ni los notebooks.
+  \item \textbf{Comprobaciones humanas:} reinstalación del entorno en un segundo
+        equipo, ejecución de las 7 pruebas y del flujo completo, comparación de
+        cada cifra del informe con los CSV generados y lectura de las fuentes
+        citadas.
+  \item \textbf{Errores detectados y correcciones:} la revisión detectó que
+        \texttt{pywinpty} impedía instalar el entorno fuera de Windows, que el
+        \texttt{sha256} del archivo bruto variaba según el sistema operativo y que
+        el reporte de E4 exponía rutas locales; los tres se corrigieron. Un primer
+        borrador de diapositivas generado automáticamente incluía un gráfico que
+        no provenía de nuestros datos y se descartó.
+\end{itemize}
+Cada integrante responde por la comprensión, atribución y verificación de lo
+entregado.
+
+\paragraph{Aportes.} Implementación de E1--E4, pruebas y notebooks: Gianfranco
+Giannoni. Verificación de reproducibilidad, correcciones de entorno, informe y
+presentación: Claudia Cancino. Ambos deben poder explicar cualquier parte en la
+defensa; el número de commits no se usa como prueba única de autoría.
+
+% ================================================================
+\begin{thebibliography}{9}
+\bibitem{banknote} V. Lohweg, \emph{Banknote Authentication}, UCI Machine
+  Learning Repository, 2012. \url{https://doi.org/10.24432/C55P57}. Licencia CC BY 4.0.
+\bibitem{rumelhart1986} D. E. Rumelhart, G. E. Hinton y R. J. Williams,
+  ``Learning representations by back-propagating errors'', \emph{Nature}, 323,
+  533--536, 1986. \url{https://doi.org/10.1038/323533a0}
+\bibitem{glorot2010} X. Glorot e Y. Bengio, ``Understanding the difficulty of
+  training deep feedforward neural networks'', \emph{Proc. AISTATS}, 2010.
+\bibitem{kingma2015} D. P. Kingma y J. Ba, ``Adam: A Method for Stochastic
+  Optimization'', \emph{ICLR}, 2015. \url{https://arxiv.org/abs/1412.6980}
+\bibitem{kaufman2012} S. Kaufman, S. Rosset, C. Perlich y O. Stitelman,
+  ``Leakage in data mining: Formulation, detection, and avoidance'',
+  \emph{ACM TKDD}, 6(4), 2012. \url{https://doi.org/10.1145/2382577.2382579}
+\bibitem{sklearn} scikit-learn developers, \emph{MLPClassifier}.
+  \url{https://scikit-learn.org/stable/modules/generated/sklearn.neural_network.MLPClassifier.html}
+\bibitem{azblob} Microsoft Learn, \emph{Introduction to Azure Blob Storage}.
+  \url{https://learn.microsoft.com/en-us/azure/storage/blobs/storage-blobs-introduction}
+\bibitem{azadf} Microsoft Learn, \emph{What is Azure Data Factory?}
+  \url{https://learn.microsoft.com/en-us/azure/data-factory/introduction}
+\bibitem{azml} Microsoft Learn, \emph{What are Azure Machine Learning pipelines?}
+  \url{https://learn.microsoft.com/en-us/azure/machine-learning/concept-ml-pipelines}
+\bibitem{azsql} Microsoft Learn, \emph{What is Azure SQL Database?}
+  \url{https://learn.microsoft.com/en-us/azure/azure-sql/database/sql-database-paas-overview}
+\bibitem{pbi} Microsoft Learn, \emph{What is Power BI?}
+  \url{https://learn.microsoft.com/en-us/power-bi/fundamentals/power-bi-overview}
+\end{thebibliography}
+
+\end{document}

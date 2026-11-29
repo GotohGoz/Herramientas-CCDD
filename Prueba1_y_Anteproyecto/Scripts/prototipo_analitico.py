@@ -216,9 +216,10 @@ def run_prototype(
     report = {
         'run_id': run_id,
         'generated_at': generated_at,
-        'source_file': str(source_path),
+        # Solo nombres de archivo: el reporte no expone rutas locales ni usuarios.
+        'source_file': source_path.name,
         'model_name': model_name,
-        'database': str(database_path),
+        'database': database_path.name,
         'persisted_prediction_rows': persisted_rows,
         **metrics,
     }
