@@ -1,0 +1,494 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[spanish,es-nodecimaldot]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\usepackage{fancyhdr}
+\usepackage{ragged2e}
+
+\geometry{margin=2.5cm}
+\hypersetup{colorlinks=true, linkcolor=blue, urlcolor=blue, citecolor=blue}
+\pagestyle{fancy}
+\fancyhf{}
+\setlength{\headheight}{24pt}
+\fancyhead[L]{\raisebox{-0.3\height}{\includegraphics[height=0.75cm]{logo_utem.png}}}
+\fancyhead[R]{\small\color{gray}Universidad Tecnológica Metropolitana · INFB6052}
+\fancyfoot[R]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0pt}
+\setlist{itemsep=2pt,topsep=4pt}
+\newcolumntype{Y}{>{\RaggedRight\arraybackslash}X}
+
+\newcommand{\repo}{\url{https://github.com/GotohGoz/Herramientas-CCDD}}
+
+\begin{document}
+
+% ---------------- Portada ----------------
+\begin{tikzpicture}[remember picture,overlay]
+\node[anchor=north west,xshift=1.5cm,yshift=-1.2cm] at (current page.north west)
+  {\includegraphics[width=2.4cm]{logo_utem.png}};
+\end{tikzpicture}\par
+\begingroup
+\centering
+\vspace*{3.2cm}
+\parbox{0.85\textwidth}{\centering\LARGE\bfseries Priorización de inspecciones de mantenimiento con un clasificador de fallas de máquina}\par
+\vspace{0.35cm}
+{\large Anteproyecto de asignatura -- Primera Prueba (Parte III)\par}
+\vspace{0.8cm}
+{\large Claudia Cancino Quiroz \quad·\quad Gianfranco Giannoni Ureta\par}
+\vspace{0.15cm}
+{\normalsize Herramientas para Ciencia de Datos (INFB6052)\par}
+{\normalsize Docente: Dr. Ing. Michael Miranda Sandoval\par}
+{\normalsize Universidad Tecnológica Metropolitana\par}
+\vspace{0.35cm}
+{\normalsize 1 de diciembre de 2026\par}
+\vspace{0.35cm}
+{\small Repositorio: \repo\par}
+\endgroup
+\thispagestyle{empty}
+\clearpage
+\tableofcontents
+\thispagestyle{empty}
+\clearpage
+\setcounter{page}{1}
+\justifying
+\sloppy
+
+% ---------------- 1 ----------------
+\section{Resumen}
+
+En la Parte II se construyó y evaluó un clasificador binario (MLP propio y
+\texttt{MLPClassifier}) sobre un conjunto de datos limpio y balanceado
+(Banknote Authentication), junto con un ETL trazable y un prototipo analítico
+en SQLite. Este anteproyecto traslada ese mismo flujo a un problema con
+consecuencias operativas: \textbf{decidir qué máquinas inspeccionar primero}
+a partir de variables de proceso, cuando las fallas son poco frecuentes.
+
+Se propone usar el conjunto abierto \emph{AI4I 2020 Predictive Maintenance}
+(UCI 601, CC BY 4.0), con 10.000 registros y solo un 3,39~\% de fallas. El
+desbalance cambia la pregunta: un modelo que nunca predice falla acierta el
+96,6~\% de las veces y no sirve para nada. Por eso el foco no es la exactitud,
+sino detectar la mayor parte de las fallas con un número de falsas alarmas que
+el equipo de mantenimiento pueda absorber, eligiendo el umbral de decisión con
+validación y no con el conjunto de prueba.
+
+La entrega propuesta es un flujo reproducible (ETL, comparación de modelos,
+persistencia de predicciones) y una aplicación Streamlit que muestre el ranking
+de máquinas a inspeccionar, planificada en cuatro semanas desde la aprobación
+del anteproyecto. Este documento es una propuesta: los resultados que se
+mencionan como \emph{esperados} no han sido obtenidos todavía.
+
+% ---------------- 2 ----------------
+\section{Problema y contexto}
+
+\paragraph{Necesidad.} En una línea de producción, detener una máquina por una
+falla no planificada cuesta más que una inspección preventiva, pero inspeccionar
+todo continuamente tampoco es viable. El supervisor de mantenimiento necesita
+una lista priorizada: qué equipos revisar en el próximo turno.
+
+\paragraph{Antecedentes.} El mantenimiento predictivo busca anticipar fallas a
+partir de variables de operación para intervenir antes de una detención. El
+conjunto AI4I 2020 fue publicado precisamente porque los datos industriales
+reales de fallas rara vez pueden compartirse, y su artículo de origen lo usa
+para estudiar modelos de clasificación de fallas y su explicabilidad
+\cite{matzka2020}. Esto lo hace un banco de pruebas abierto, reproducible y
+citable para el problema, con la limitación de ser sintético.
+
+\paragraph{Estado del arte en que se apoya el diseño.} Tres resultados conocidos
+orientan las decisiones de este anteproyecto. Primero, con clases muy
+desbalanceadas la exactitud deja de ser informativa y se recomiendan métricas
+centradas en la clase minoritaria y técnicas como la ponderación de clases
+\cite{he2009}. Segundo, en ese escenario la curva precisión-recall describe mejor
+el desempeño que la curva ROC \cite{saito2015}. Tercero, cuando los errores tienen
+costos distintos, la decisión óptima se obtiene ajustando el umbral según esos
+costos y no fijándolo en 0,5 \cite{elkan2001}. A esto se suma el riesgo de fuga
+de información cuando variables derivadas de la etiqueta entran como
+predictores \cite{kaufman2012}, que en AI4I afecta a los modos de falla.
+
+\paragraph{Usuario y decisión.} El usuario es el \textbf{supervisor de
+mantenimiento}. La decisión que se apoya es binaria por máquina y turno:
+\emph{inspeccionar} o \emph{no inspeccionar}. El modelo no reemplaza el criterio
+técnico; entrega una probabilidad estimada de falla y una regla de umbral que el
+supervisor puede ajustar según su capacidad de inspección.
+
+\paragraph{Por qué es relevante para la asignatura.} El problema reutiliza
+directamente los aprendizajes de E1--E4 (Tabla~\ref{tab:vinculo}) y agrega dos
+dificultades realistas que el conjunto de la Parte II no tenía: desbalance de
+clases y una etiqueta con inconsistencias documentables.
+
+\begin{table}[H]
+\centering\small
+\caption{Vínculo entre la Parte II y el anteproyecto.}
+\label{tab:vinculo}
+\begin{tabularx}{\textwidth}{@{}l Y Y@{}}
+\toprule
+& \textbf{Parte II (Banknote)} & \textbf{Anteproyecto (AI4I 2020)} \\
+\midrule
+E1 & MLP propio en Python estándar & Mismo MLP como modelo comparado; se agrega ponderación de clases en la pérdida \\
+E2 & ETL con IDs, partición 60/20/20 y escalado ajustado en train & Mismo ETL + codificación de la variable categórica \emph{Type} y exclusión de columnas que filtran la etiqueta \\
+E3 & \texttt{MLPClassifier} con protocolo común y 5 semillas & Igual, más regresión logística como línea base fuerte \\
+E4 & Prototipo SQLite + diseño Azure & SQLite + aplicación Streamlit para el supervisor; diseño comercial equivalente \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Alcance.} Incluye: preparación de datos, comparación de tres
+modelos y una línea base, selección del umbral por costo en validación,
+evaluación única en prueba y una aplicación de consulta. \textbf{No incluye}:
+predicción del momento exacto de la falla, integración con sensores reales ni
+despliegue productivo.
+
+\paragraph{Restricciones.} Los datos son sintéticos (ver Sección~\ref{sec:datos});
+por lo tanto, las conclusiones valen para este conjunto y no para una planta
+real. El trabajo se ejecuta en computadores personales con el entorno de la
+Guía~1, sin GPU ni servicios pagados.
+
+\paragraph{Pregunta verificable.} \emph{En el conjunto AI4I 2020, ¿un clasificador
+MLP entrenado con variables de proceso detecta en el conjunto de prueba una
+proporción de fallas (recall) mayor que una regresión logística, manteniendo una
+precisión igual o superior, con el umbral fijado previamente en validación?}
+
+% ---------------- 3 ----------------
+\section{Objetivos}
+
+\paragraph{Objetivo general.} Construir y evaluar un flujo reproducible que
+estime la probabilidad de falla de una máquina a partir de variables de proceso
+y la convierta en una lista priorizada de inspección.
+
+\paragraph{Objetivos específicos.}
+\begin{enumerate}
+  \item Implementar un ETL trazable sobre AI4I 2020 que documente la calidad
+        de la etiqueta y excluya las variables que filtran información del
+        resultado.
+  \item Comparar, con las mismas particiones y métricas, una línea base,
+        una regresión logística, el MLP propio y \texttt{MLPClassifier},
+        reportando recall, precisión, F1 y área bajo la curva
+        precisión-recall.
+  \item Seleccionar el umbral de decisión en validación según un costo
+        declarado de falsos negativos y falsos positivos, y entregarlo en
+        una aplicación Streamlit que muestre el ranking de inspección.
+\end{enumerate}
+
+Los objetivos no prometen una métrica mínima ni relaciones causales: el modelo
+describe asociaciones en datos sintéticos.
+
+% ---------------- 4 ----------------
+\section{Datos}
+\label{sec:datos}
+
+\paragraph{Fuente y licencia.} \emph{AI4I 2020 Predictive Maintenance Dataset},
+UCI Machine Learning Repository, identificador 601, DOI
+\href{https://doi.org/10.24432/C5HS5C}{10.24432/C5HS5C}, licencia
+Creative Commons Attribution 4.0 International \cite{uci601}. Fue publicado
+junto con el artículo de Matzka \cite{matzka2020}. Consultado el 29-11-2026.
+
+\paragraph{Naturaleza.} Según la ficha de UCI, es un conjunto
+\textbf{sintético} que intenta reflejar datos reales de mantenimiento
+predictivo, porque los datos industriales reales rara vez se pueden publicar.
+Esto es una limitación central y se declara en todas las conclusiones.
+
+\paragraph{Volumen y variables.} 10.000 registros, sin valores faltantes según
+la ficha. Las variables son:
+\begin{itemize}
+  \item \textbf{Identificadores:} \texttt{UDI} y \texttt{Product ID} (no se usan como entrada).
+  \item \textbf{Entrada (6):} \texttt{Type} (calidad del producto: L, M o H),
+        temperatura del aire [K], temperatura del proceso [K], velocidad de
+        rotación [rpm], torque [Nm] y desgaste de la herramienta [min].
+  \item \textbf{Etiqueta:} \texttt{Machine failure} (1 = falla).
+  \item \textbf{Modos de falla (5):} TWF, HDF, PWF, OSF y RNF.
+\end{itemize}
+
+\paragraph{Exploración preliminar (ejecutada el 29-11-2026).} Una lectura
+inicial del archivo \texttt{ai4i2020.csv} entregó lo siguiente; son hechos del
+archivo, no resultados de modelos:
+
+\begin{table}[H]
+\centering\small
+\caption{Exploración preliminar de AI4I 2020.}
+\label{tab:eda}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\textbf{Tipo de producto} & \textbf{Registros} & \textbf{Fallas} & \textbf{Tasa de falla} \\
+\midrule
+L (baja calidad)  & 6.000 & 235 & 3,92~\% \\
+M (media)         & 2.997 &  83 & 2,77~\% \\
+H (alta)          & 1.003 &  21 & 2,09~\% \\
+\midrule
+\textbf{Total}    & \textbf{10.000} & \textbf{339} & \textbf{3,39~\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.62\textwidth]{ai4i_tasa_falla_por_tipo.png}
+\caption{Tasa de falla por tipo de producto en AI4I 2020 (exploración preliminar
+propia sobre el CSV oficial; la línea punteada es la tasa total).}
+\label{fig:ai4i}
+\end{figure}
+
+\paragraph{Riesgos de calidad identificados.}
+\begin{itemize}
+  \item \textbf{Fuga de información:} los cinco modos de falla se derivan del
+        mismo evento que la etiqueta. Si se usan como entrada, el modelo
+        ``ve'' la respuesta. Se excluyen de las características y se conservan
+        solo para análisis de errores.
+  \item \textbf{Inconsistencias de etiqueta:} hay 9 registros con falla sin
+        ningún modo asociado y 18 registros con algún modo activo pero sin
+        falla. No se borran ni se corrigen en silencio: se cuentan, se reportan
+        en el manifiesto y se analiza el efecto de mantenerlos.
+  \item \textbf{Codificación:} el encabezado del CSV trae una marca BOM
+        antes de \texttt{UDI}; el ETL debe
+        leerlo con \texttt{utf-8-sig} para no romper el esquema.
+  \item \textbf{Desbalance:} 3,39~\% de positivos exige partición estratificada
+        y métricas centradas en la clase positiva.
+\end{itemize}
+
+% ---------------- 5 ----------------
+\section{Diseño técnico}
+
+La Figura~\ref{fig:flujo} resume el flujo. Cada etapa reutiliza código de la
+Parte II y registra sus artefactos en el repositorio.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  node distance=0.45cm,
+  box/.style={draw, rounded corners=3pt, fill=blue!6, minimum height=0.9cm,
+              text width=2.15cm, align=center, font=\small},
+  arr/.style={-{Stealth[length=2.2mm]}, thick}]
+\node[box] (a) {Adquisición\\ CSV UCI 601};
+\node[box, right=of a] (b) {ETL\\ validación e IDs};
+\node[box, right=of b] (c) {Calidad y EDA\\ manifiesto};
+\node[box, right=of c] (d) {Partición\\ 60/20/20 estrat.};
+\node[box, below=0.9cm of d] (e) {Modelos\\ base, LR, MLP};
+\node[box, left=of e] (f) {Umbral por costo\\ (validación)};
+\node[box, left=of f] (g) {Prueba única\\ métricas};
+\node[box, left=of g] (h) {SQLite +\\ Streamlit};
+\draw[arr] (a)--(b); \draw[arr] (b)--(c); \draw[arr] (c)--(d);
+\draw[arr] (d)--(e); \draw[arr] (e)--(f); \draw[arr] (f)--(g); \draw[arr] (g)--(h);
+\end{tikzpicture}
+\caption{Flujo propuesto (diagrama propio). El conjunto de prueba solo se usa en la etapa ``Prueba única''.}
+\label{fig:flujo}
+\end{figure}
+
+\paragraph{1. Adquisición.} Descarga del CSV desde la URL oficial de UCI y
+registro de fecha, tamaño y \texttt{sha256}. El archivo original se guarda sin
+modificar en \texttt{Datos/Raw/}. Para que la huella sea la misma en Windows y
+macOS, el repositorio marcará los archivos brutos como binarios en
+\texttt{.gitattributes} (en la Parte II se observó que el salto de línea cambia
+el \texttt{sha256} según el sistema operativo).
+
+\paragraph{2. ETL.} Se elige \textbf{ETL} (y no ELT) porque el volumen es
+pequeño (10.000 filas), el destino es un archivo local y conviene validar
+antes de cargar. Transformaciones: lectura con \texttt{utf-8-sig}, validación de
+esquema y rangos, codificación \emph{one-hot} de \texttt{Type}, exclusión de
+modos de falla como entrada y escalado estándar ajustado solo en entrenamiento.
+
+\paragraph{3. Partición.} 60~\% entrenamiento, 20~\% validación y 20~\% prueba,
+estratificada por la etiqueta con semilla fija, reutilizando
+\texttt{\_stratified\_partitions} de \texttt{workflow.py}. Con 339 fallas, la
+prueba tendrá unas 68; se declara que esa cantidad limita la precisión de las
+estimaciones.
+
+\paragraph{4. Modelos.}
+\begin{itemize}
+  \item \textbf{Línea base mayoritaria:} siempre ``no falla''. Recall = 0 por
+        construcción; sirve para mostrar por qué la exactitud engaña.
+  \item \textbf{Regresión logística} (scikit-learn): línea base fuerte,
+        interpretable y rápida.
+  \item \textbf{MLP propio} (E1): se agrega un peso por clase en la entropía
+        cruzada, $L = -[\,w_1\, y \ln p + w_0 (1-y)\ln(1-p)\,]$, con
+        $w_1 > w_0$, para que las pocas fallas pesen más en el gradiente.
+  \item \textbf{\texttt{MLPClassifier}} (E3): misma arquitectura base y
+        semillas pareadas.
+\end{itemize}
+
+\paragraph{5. Umbral por costo.} En vez de fijar $\tau = 0{,}5$, se elige el
+umbral que minimiza el costo esperado en validación \cite{elkan2001},
+$C(\tau) = c_{FN}\cdot FN(\tau) + c_{FP}\cdot FP(\tau)$.
+Como no hay costos reales disponibles, se usará un \textbf{supuesto declarado}
+($c_{FN} = 10\,c_{FP}$: una falla no detectada cuesta diez inspecciones) y un
+análisis de sensibilidad con otras razones (5 y 20).
+
+\paragraph{6. Entrega.} Las predicciones de prueba y las métricas se cargan en
+SQLite con el prototipo de E4. Una aplicación Streamlit lee esa base y muestra:
+el ranking de máquinas por probabilidad de falla, un control deslizante para
+el umbral y cuántas inspecciones y fallas detectadas implica cada umbral.
+
+\paragraph{Alternativa libre versus comercial.}
+
+\begin{table}[H]
+\centering\small
+\caption{Asignación por responsabilidades (no equivalencia exacta).}
+\begin{tabularx}{\textwidth}{@{}l Y Y@{}}
+\toprule
+\textbf{Responsabilidad} & \textbf{Opción libre (propuesta)} & \textbf{Opción comercial equivalente} \\
+\midrule
+Almacenar archivos & CSV en el repositorio & Azure Blob Storage \\
+Orquestar ETL      & Scripts Python & Azure Data Factory \\
+Entrenar y registrar modelos & scikit-learn + MLP propio & Azure Machine Learning \\
+Persistir resultados & SQLite & Azure SQL Database \\
+Consultar y visualizar & Streamlit & Power BI \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Se recomienda la opción libre: el volumen es pequeño, no hay datos sensibles y
+evita costos y cuentas. La opción comercial se justificaría con datos de
+sensores en tiempo real, varios usuarios con permisos y necesidad de
+monitoreo continuo. Las capacidades se verificarán en la documentación oficial
+de Microsoft \cite{azureml,powerbi}; no se citan precios.
+
+% ---------------- 6 ----------------
+\section{Validación}
+
+\paragraph{Métricas.} Con clase positiva = falla: recall (fallas detectadas),
+precisión (inspecciones que sí encontraron falla), F1, área bajo la curva
+precisión-recall (más informativa que ROC con desbalance \cite{saito2015}) y la matriz de
+confusión completa. La exactitud se reporta, pero no se usa para decidir.
+
+\paragraph{Protocolo.} Mismas particiones, escalado y función de métricas para
+todos los modelos. Hiperparámetros y umbral se eligen en validación; la prueba
+se consulta una sola vez por modelo. Se repite con cinco semillas de
+inicialización y se reporta media y desviación, igual que en E3.
+
+\paragraph{Sesgos y límites.} Las fallas aleatorias (RNF, 19 casos) son, por
+definición, difíciles de anticipar con variables de proceso: se espera que el
+modelo no las detecte y se reportará por separado. La tasa de falla difiere
+por tipo de producto (Tabla~\ref{tab:eda}); se revisará el recall por tipo para
+no ocultar un peor desempeño en H, el grupo más pequeño.
+
+\paragraph{Criterio de éxito.} Se considerará exitoso si, en prueba, el modelo
+elegido supera a la regresión logística en recall sin bajar su precisión, o si
+logra un costo esperado menor bajo el supuesto declarado. Si no lo logra, el
+resultado igual es válido: indicaría que un modelo lineal basta para este
+problema y que el MLP no compensa su costo. \textbf{Estos son criterios, no
+resultados}: ningún modelo ha sido entrenado aún sobre AI4I 2020.
+
+% ---------------- 7 ----------------
+\section{Factibilidad}
+
+\begin{table}[H]
+\centering\small
+\caption{Cronograma propuesto, en semanas desde la aprobación del anteproyecto.}
+\begin{tabularx}{\textwidth}{@{}l l Y l@{}}
+\toprule
+\textbf{Semana} & \textbf{Etapa} & \textbf{Entregable} & \textbf{Depende de} \\
+\midrule
+1 & ETL y EDA & Manifiesto de calidad, particiones y 3 gráficos & Aprobación \\
+2 & Modelos y línea base & Línea base, regresión logística, MLP propio y \texttt{MLPClassifier} en validación & ETL \\
+3 & Umbral y evaluación & Costo vs.\ umbral, curva PR y evaluación única en prueba & Modelos \\
+4 & Integración y cierre & SQLite + Streamlit, informe y demostración & Evaluación \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Recursos.} Dos integrantes, computadores personales con el entorno
+de la Guía~1 (Python, \texttt{.venv}, VS Code, Git), más scikit-learn y
+Streamlit. No se requiere GPU: el MLP propio entrenó Banknote (1.372 filas) en
+unos 2 segundos; con 6.000 filas de entrenamiento se estima del orden de
+segundos a pocos minutos, así que el cómputo no es un cuello de botella.
+
+\paragraph{Responsabilidades (propuesta).} Gianfranco: ETL, adaptación del MLP
+propio y comparación de modelos. Claudia: selección de umbral por costo,
+aplicación Streamlit, informe y presentación. Ambos revisan el trabajo del otro
+y deben poder explicar cualquier parte en la defensa.
+
+\begin{table}[H]
+\centering\small
+\caption{Riesgos y mitigaciones.}
+\begin{tabularx}{\textwidth}{@{}Y Y@{}}
+\toprule
+\textbf{Riesgo} & \textbf{Mitigación} \\
+\midrule
+El MLP propio no aprende la clase minoritaria (predice siempre 0) & Peso por clase en la pérdida; revisar recall en validación por época \\
+Fuga por usar modos de falla como entrada & Exclusión explícita en el ETL y prueba automática que lo verifica \\
+Pocas fallas en prueba ($\approx$68) $\Rightarrow$ métricas inestables & Cinco semillas, reportar dispersión y no afirmar superioridad general \\
+Conclusiones trasladadas a una planta real & Declarar que el conjunto es sintético en informe, aplicación y defensa \\
+Retraso en alguna etapa & Orden de prioridad: ETL, regresión logística y Streamlit primero; el MLP propio ponderado es una mejora \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Ética.} No hay datos personales. El riesgo ético es de uso: una
+lista automática podría usarse para recortar inspecciones. La aplicación
+mostrará siempre el umbral y los falsos negativos esperados, y la decisión
+final queda en el supervisor.
+
+% ---------------- 8 ----------------
+\section{Transparencia}
+
+\paragraph{Supuestos.} Costos de error relativos ($c_{FN}=10\,c_{FP}$), datos
+sintéticos representativos del fenómeno y tiempos de cómputo estimados a partir
+de la Parte II.
+
+\paragraph{Declaración de herramientas asistidas por IA.}
+\begin{itemize}
+  \item \textbf{Herramienta y finalidad:} Claude (Anthropic), como asistente de
+        redacción, búsqueda de referencias, organización del documento y armado
+        de la presentación.
+  \item \textbf{Secciones asistidas:} redacción y estructura de todas las
+        secciones en su primera versión; búsqueda de las referencias del estado del
+        arte; la presentación; el código de la exploración preliminar y del
+        gráfico de la Figura~\ref{fig:ai4i}.
+  \item \textbf{Comprobaciones humanas:} las cifras de la exploración se obtuvieron
+        ejecutando código sobre el CSV oficial de UCI; licencia, DOI y volumen se
+        verificaron en la ficha de UCI; las referencias se revisaron una por una;
+        los integrantes revisaron la versión final.
+  \item \textbf{Errores detectados y correcciones:} el cronograma del primer
+        borrador usaba fechas fijas que no eran realistas para el alcance, y se
+        reemplazó por semanas desde la aprobación; se agregó el estado del arte,
+        que faltaba en la primera versión.
+\end{itemize}
+Cada integrante responde por la comprensión, atribución y verificación de lo
+entregado.
+
+\paragraph{Aportes.} Parte II (E1--E4): Gianfranco Giannoni. Anteproyecto:
+Claudia Cancino. La revisión cruzada y la defensa son compartidas. El número de
+commits no se usa como prueba única de autoría.
+
+% ---------------- Referencias ----------------
+\begin{thebibliography}{9}
+\bibitem{uci601} AI4I 2020 Predictive Maintenance Dataset. UCI Machine Learning
+  Repository, 2020. \url{https://doi.org/10.24432/C5HS5C}. Licencia CC BY 4.0.
+\bibitem{matzka2020} S. Matzka, ``Explainable Artificial Intelligence for
+  Predictive Maintenance Applications'', \emph{Third International Conference on
+  Artificial Intelligence for Industries (AI4I)}, 2020.
+  \url{https://doi.org/10.1109/AI4I49448.2020.00023}
+\bibitem{he2009} H. He y E. A. Garcia, ``Learning from Imbalanced Data'',
+  \emph{IEEE Transactions on Knowledge and Data Engineering}, 21(9), 1263--1284,
+  2009. \url{https://doi.org/10.1109/TKDE.2008.239}
+\bibitem{saito2015} T. Saito y M. Rehmsmeier, ``The Precision-Recall Plot Is More
+  Informative than the ROC Plot When Evaluating Binary Classifiers on Imbalanced
+  Datasets'', \emph{PLOS ONE}, 10(3), e0118432, 2015.
+  \url{https://doi.org/10.1371/journal.pone.0118432}
+\bibitem{elkan2001} C. Elkan, ``The Foundations of Cost-Sensitive Learning'',
+  \emph{Proc. IJCAI}, 973--978, 2001.
+\bibitem{kaufman2012} S. Kaufman, S. Rosset, C. Perlich y O. Stitelman,
+  ``Leakage in data mining: Formulation, detection, and avoidance'',
+  \emph{ACM TKDD}, 6(4), 2012. \url{https://doi.org/10.1145/2382577.2382579}
+\bibitem{banknote} V. Lohweg, \emph{Banknote Authentication}, UCI Machine
+  Learning Repository, 2012. \url{https://doi.org/10.24432/C55P57}
+\bibitem{sklearn} scikit-learn developers, \emph{Neural network models
+  (supervised)} y \emph{Precision-Recall}. \url{https://scikit-learn.org/stable/}
+\bibitem{streamlit} Streamlit, documentación oficial. \url{https://docs.streamlit.io}
+\bibitem{azureml} Microsoft Learn, \emph{What is Azure Machine Learning?}
+  \url{https://learn.microsoft.com/azure/machine-learning/}
+\bibitem{powerbi} Microsoft Learn, \emph{What is Power BI?}
+  \url{https://learn.microsoft.com/power-bi/fundamentals/power-bi-overview}
+\end{thebibliography}
+
+\end{document}
